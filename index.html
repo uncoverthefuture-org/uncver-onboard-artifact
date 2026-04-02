@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UActions - Get Started</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0a0a0f;
+      font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    .container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2.5rem;
+    }
+
+    .logo-circle {
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f97316 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 
+        0 20px 60px rgba(102, 126, 234, 0.4),
+        0 0 0 8px rgba(102, 126, 234, 0.1),
+        0 0 0 16px rgba(102, 126, 234, 0.05);
+      animation: pulse 3s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+
+    .logo-icon {
+      font-size: 4rem;
+      color: white;
+      font-weight: 700;
+      letter-spacing: -2px;
+    }
+
+    .logo-icon span {
+      background: linear-gradient(135deg, #fff 0%, rgba(255,255,255,0.8) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .title {
+      font-size: 2.5rem;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: -0.03em;
+    }
+
+    .subtitle {
+      font-size: 1.125rem;
+      color: rgba(255,255,255,0.6);
+      max-width: 400px;
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    .steps {
+      display: flex;
+      gap: 1.5rem;
+      margin-top: 1rem;
+    }
+
+    .step {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .step-number {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.875rem;
+    }
+
+    .step-label {
+      font-size: 0.75rem;
+      color: rgba(255,255,255,0.5);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="logo-circle">
+      <div class="logo-icon"><span>U</span></div>
+    </div>
+    <h1 class="title">UActions</h1>
+    <p class="subtitle">Local container deployment powered by Podman & Traefik</p>
+    <div class="steps">
+      <div class="step">
+        <div class="step-number">1</div>
+        <span class="step-label">brew install uactions</span>
+      </div>
+      <div class="step">
+        <div class="step-number">2</div>
+        <span class="step-label">uactions init</span>
+      </div>
+      <div class="step">
+        <div class="step-number">3</div>
+        <span class="step-label">uactions deploy</span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
