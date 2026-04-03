@@ -174,7 +174,36 @@ export class DomainManager {
    * Write to hosts file using sudo
    */
   private async writeHostsWithSudo(content: string): Promise<void> {
-    // Use tee with sudo to write to protected file
+    // Try resolver approach first (doesn't need sudo on macOS)
+    if (this.isMacOS()) {
+      try {
+        const resolverDir = '/etc/resolver';
+        const baseDomain = this.config.baseDomain;
+        
+        // Try to create resolver directory without sudo
+        try {
+          execSync(`mkdir -p "${resolverDir}"`, { stdio: 'pipe' });
+        } catch {
+          // Directory creation might need sudo, that's ok
+        }
+        
+        // Create resolver file for this domain
+        const resolverContent = `nameserver 127.0.0.1\nport 53\n`;
+        
+        try {
+          execSync(`echo '${resolverContent}' > "${resolverDir}/${baseDomain}"`, { stdio: 'pipe' });
+          logger.success(`Added DNS resolver for ${baseDomain}`);
+          logger.info('No sudo needed! Domain should work automatically.');
+          return;
+        } catch {
+          // Fall through to sudo method
+        }
+      } catch {
+        // Fall through to sudo method
+      }
+    }
+    
+    // Use sudo tee to write to protected file
     const cmd = `echo '${content.replace(/'/g, "'\"'\"'")}' | sudo tee "${this.hostsFile}" > /dev/null`;
     execSync(cmd, { stdio: 'inherit' });
     

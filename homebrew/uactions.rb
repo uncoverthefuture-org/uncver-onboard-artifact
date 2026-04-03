@@ -1,10 +1,7 @@
 # UActions Homebrew Formula
 # https://github.com/uncoverthefuture-org/actions
 #
-# Install:
-#   brew install uncver/actions/uactions
-#   OR  
-#   brew tap uncver/actions && brew install uactions
+# Install: brew install uactions
 
 class Uactions < Formula
   desc "Local container deployment with Podman and Traefik"
@@ -15,6 +12,14 @@ class Uactions < Formula
   depends_on "node" => ">=18"
 
   def install
+    # Auto-install Podman if not present
+    unless system("which podman") || system("brew list podman > /dev/null 2>&1")
+      ohai "Installing Podman..."
+      system("brew install podman")
+      ohai "Starting Podman machine..."
+      system("podman machine init && podman machine start")
+    end
+
     # Create bin directory
     (bin).mkpath
 

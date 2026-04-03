@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UActions Widget</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { 
+      width: 120px; height: 120px; overflow: hidden;
+      background: transparent;
+      -webkit-app-region: drag;
+    }
+    body {
+      display: flex; align-items: center; justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .widget {
+      width: 100px; height: 100px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, rgba(102, 126, 234, 0.95), rgba(118, 75, 162, 0.95), rgba(249, 115, 22, 0.95));
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      box-shadow: 0 8px 32px rgba(102, 126, 234, 0.6), 0 0 0 4px rgba(255,255,255,0.15);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+      cursor: pointer;
+      -webkit-app-region: no-drag;
+    }
+    .widget:hover {
+      transform: scale(1.08);
+      box-shadow: 0 16px 48px rgba(102, 126, 234, 0.7), 0 0 0 8px rgba(255,255,255,0.2);
+    }
+    .logo {
+      width: 40px; height: 40px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.25);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .logo span { font-size: 1.4rem; color: white; font-weight: 700; }
+    .label { 
+      color: rgba(255,255,255, 0.95); font-size: 0.7rem; 
+      margin-top: 6px; font-weight: 600; letter-spacing: 0.5px;
+    }
+    .status {
+      width: 8px; height: 8px;
+      background: #4ade80;
+      border-radius: 50%;
+      margin-top: 8px;
+      box-shadow: 0 0 8px #4ade80;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 8px #4ade80; }
+      50% { opacity: 0.6; box-shadow: 0 0 4px #4ade80; }
+    }
+  </style>
+</head>
+<body>
+  <div class="widget" id="widget" onclick="openApp()">
+    <div class="logo"><span>U</span></div>
+    <div class="label">UActions</div>
+    <div class="status"></div>
+  </div>
+  <script>
+    // Auto-open the main app when page loads
+    window.onload = function() {
+      setTimeout(function() {
+        openApp();
+      }, 800);
+    };
+    
+    function openApp() {
+      // Get base domain from current hostname
+      var hostname = window.location.hostname;
+      var baseDomain = hostname.replace(/^start\./, '');
+      
+      // Open in a new window that looks like an app
+      var appWindow = window.open(
+        'http://' + baseDomain, 
+        'UActions App',
+        'width=800,height=600,menubar=no,toolbar=no,location=no,status=no,resizable=yes,fullscreen=no'
+      );
+      
+      // Try to make it more app-like
+      if (appWindow) {
+        appWindow.focus();
+      }
+    }
+  </script>
+</body>
+</html>

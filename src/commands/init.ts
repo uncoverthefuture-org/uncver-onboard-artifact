@@ -4,6 +4,9 @@
  */
 import { Command } from 'commander';
 import inquirer from 'inquirer';
+import { join } from 'path';
+import { homedir } from 'os';
+import { existsSync, readFileSync } from 'fs';
 import { DeploymentOrchestrator } from '../services/orchestrator';
 import { DomainManager } from '../services/domain-manager';
 import { getLogger } from '../utils/logger';
@@ -23,33 +26,67 @@ export function createInitCommand(program: Command): void {
       logger.banner('UActions Initialization');
       logger.info('Setting up your local deployment environment...\n');
 
-      // Check if already initialized
+      // Check existing config
+      const configPath = join(homedir(), '.uactions', 'config.json');
+      let existingDomain = '';
+      if (existsSync(configPath)) {
+        try {
+          const savedConfig = JSON.parse(readFileSync(configPath, 'utf-8'));
+          existingDomain = savedConfig.baseDomain || '';
+        } catch {
+          // Ignore
+        }
+      }
+
       const orchestrator = new DeploymentOrchestrator();
       const status = orchestrator.getStatus();
 
-      if (status.initialized && !options.yes) {
-        const { proceed } = await inquirer.prompt([{
+      // If already initialized and --yes is used, just start services
+      if (status.initialized && options.yes && existingDomain) {
+        logger.info(`UActions already initialized with domain ${existingDomain}`);
+        logger.info('Starting services...');
+        
+        try {
+          await orchestrator.initialize({});
+          return;
+        } catch (error) {
+          logger.error(`Failed to start services: ${error}`);
+          process.exit(1);
+        }
+      }
+
+      // Ask about reinitialize if already initialized
+      if (status.initialized && existingDomain && !options.yes) {
+        const { reinit } = await inquirer.prompt([{
           type: 'confirm',
-          name: 'proceed',
-          message: `UActions is already initialized with domain ${status.baseDomain}. Reinitialize?`,
+          name: 'reinit',
+          message: `Already initialized with ${existingDomain}. Reinitialize?`,
           default: false,
         }]);
 
-        if (!proceed) {
-          logger.info('Initialization cancelled');
-          return;
+        if (!reinit) {
+          // Just start services without reconfiguring domain
+          logger.info('Starting services...');
+          try {
+            await orchestrator.initialize({});
+            return;
+          } catch (error) {
+            logger.error(`Failed to start services: ${error}`);
+            process.exit(1);
+          }
         }
       }
 
       // Collect configuration
-      let baseDomain = options.domain;
+      let baseDomain = options.domain || existingDomain || '';
       let acmeEmail = options.email;
       let publicEnabled = options.public || false;
       const autoConfirm = options.yes || false;
 
+      // Generate default domain if needed
+      const defaultDomain = baseDomain || DomainManager.generateBaseDomain();
+
       if (!baseDomain) {
-        const defaultDomain = DomainManager.generateBaseDomain();
-        
         if (autoConfirm) {
           baseDomain = defaultDomain;
           logger.info(`Using default domain: ${baseDomain}`);
@@ -119,6 +156,9 @@ export function createInitCommand(program: Command): void {
         });
 
         logger.banner('Setup Complete!');
+        logger.info(`Traefik Dashboard: http://traefik.${baseDomain}`);
+        logger.info(`Start Widget: http://start.${baseDomain}`);
+        logger.info('');
         logger.info('Next steps:');
         logger.info('1. Create a folder in ~/uactions/');
         logger.info('2. Add an artifact.json file');

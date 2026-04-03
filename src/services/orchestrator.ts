@@ -2,7 +2,7 @@
  * Deployment Orchestrator
  * Coordinates all services to deploy artifacts
  */
-import { join } from 'path';
+import { join, dirname } from 'path';
 import { homedir } from 'os';
 import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'fs';
 import type { 
@@ -42,7 +42,7 @@ export class DeploymentOrchestrator {
     this.config = config || this.loadConfig();
     
     this.domainManager = new DomainManager(this.config);
-    this.podmanManager = new PodmanManager(join(homedir(), '.uactions', 'temp'));
+    this.podmanManager = new PodmanManager();
     this.traefikManager = new TraefikManager(this.config);
     this.watcher = new UActionsWatcher(this.config.uactionsPath);
     this.githubManager = new GitHubManager();
@@ -154,6 +154,12 @@ export class DeploymentOrchestrator {
       throw new Error('Podman not installed');
     }
 
+    // Ensure Podman machine is running (macOS)
+    if (!this.podmanManager.ensureMachineRunning()) {
+      logger.error('Failed to start Podman machine. Please run manually: podman machine start');
+      throw new Error('Podman machine failed to start');
+    }
+
     logger.success(`Podman detected: ${this.podmanManager.getVersion()}`);
 
     // Create uactions directory
@@ -166,6 +172,86 @@ export class DeploymentOrchestrator {
     logger.section('Starting Traefik');
     await this.traefikManager.pullImage();
     await this.traefikManager.start();
+
+    // Add base domain to local DNS/hosts
+    logger.section('Configuring domain');
+    try {
+      await this.domainManager.addDomain('traefik', 8080);
+      const subdomain = this.config.baseDomain.split('.')[0];
+      await this.domainManager.addDomain(subdomain, 80);
+      // Note: start domain will be handled by the artifact deployment, not hardcoded
+      logger.success(`Domain ${this.config.baseDomain} configured`);
+      logger.info(`  - http://traefik.${this.config.baseDomain} → dashboard`);
+    } catch (error) {
+      logger.warn(`Could not auto-configure domain (may need sudo): ${error}`);
+    }
+
+      // Only create start artifact - no sample artifacts
+      logger.section('Creating start artifact');
+      const startArtifactPath = join(this.config.uactionsPath, 'start', 'artifact.json');
+    try {
+      if (!existsSync(dirname(startArtifactPath))) {
+        mkdirSync(dirname(startArtifactPath), { recursive: true });
+      }
+      
+      const startArtifact = {
+        version: '1.0.0',
+        name: 'start',
+        source: {
+          url: 'https://github.com/uncoverthefuture-org/uncver-onboard-artifact',
+        },
+        domain: {
+          subdomain: 'start',
+        },
+        container: {
+          port: 80,
+        },
+      };
+      
+      writeFileSync(startArtifactPath, JSON.stringify(startArtifact, null, 2));
+      logger.success('Created start artifact at ~/uactions/start/');
+      logger.info(`Watcher will pick up the artifact and deploy...`);
+        
+        // Start the watcher to deploy the start artifact
+        try {
+          await this.startWatcher();
+          
+          // Wait a moment for deployment to start
+          await new Promise(resolve => setTimeout(resolve, 3000));
+          
+          // Verify deployment status
+          const deployments = this.listDeployments();
+          const startDeployment = deployments.find(d => d.artifactName === 'start');
+          
+          if (startDeployment && startDeployment.status === DeploymentStatus.RUNNING) {
+            logger.success(`Start widget deployed and running!`);
+            logger.info(`Access at: http://${startDeployment.domain}`);
+            
+            // Verify it's accessible
+            try {
+              const { execSync: execSyncAlt } = await import('child_process');
+              const checkUrl = `curl -s -o /dev/null -w "%{http_code}" "http://${startDeployment.domain}"`;
+              const statusCode = execSyncAlt(checkUrl, { encoding: 'utf-8', stdio: 'pipe' }).trim();
+              
+              if (statusCode === '200') {
+                logger.success(`Verified: http://${startDeployment.domain} is accessible`);
+              } else {
+                logger.warn(`Site responded with status: ${statusCode}`);
+              }
+            } catch {
+              logger.warn('Could not verify site accessibility');
+            }
+          } else {
+            logger.warn(`Deployment status: ${startDeployment?.status || 'not found'}`);
+            logger.info(`Run 'uactions status' to check deployment`);
+          }
+        } catch (error) {
+          logger.warn(`Could not auto-start watcher: ${error}`);
+          logger.info(`Run 'uactions watch' to start the watcher manually`);
+        }
+      } catch (error) {
+        logger.warn(`Could not create start artifact: ${error}`);
+      }
 
     // Mark as initialized
     this.config.initialized = true;

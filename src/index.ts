@@ -6,7 +6,7 @@
  */
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { createInitCommand, createDeployCommand, createWatchCommand, createListCommand, createStatusCommand, createCreateCommand } from './commands';
+import { createInitCommand, createDeployCommand, createWatchCommand, createListCommand, createStatusCommand, createCreateCommand, createUninstallCommand } from './commands';
 import { getLogger } from './utils/logger';
 
 const logger = getLogger();
@@ -36,6 +36,7 @@ createWatchCommand(program);
 createListCommand(program);
 createStatusCommand(program);
 createCreateCommand(program);
+createUninstallCommand(program);
 
 // Global error handler
 process.on('unhandledRejection', (error) => {

@@ -63,6 +63,8 @@ export interface ArtifactConfig {
     autoBuild?: boolean;
     /** Build args */
     args?: Record<string, string>;
+    /** Command to run (alternative to dockerfile) */
+    command?: string;
   };
   
   /** GitHub PR configuration */

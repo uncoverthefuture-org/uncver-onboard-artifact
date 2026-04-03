@@ -52,6 +52,87 @@ export class PodmanManager {
   }
 
   /**
+   * Check if Podman machine is running (for macOS)
+   */
+  isMachineRunning(): boolean {
+    try {
+      const output = execSync(
+        'podman machine list --format "{{.Running}}"',
+        { encoding: 'utf-8', stdio: 'pipe' }
+      );
+      return output.trim().includes('true');
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Initialize and start Podman machine if needed (for macOS)
+   */
+  ensureMachineRunning(): boolean {
+    logger.info('Checking Podman machine...');
+    
+    try {
+      // Check if machine exists
+      const listOutput = execSync('podman machine list', { encoding: 'utf-8', stdio: 'pipe' });
+      
+      if (!listOutput.includes('podman-machine-default')) {
+        logger.info('Initializing Podman machine...');
+        execSync('podman machine init', { stdio: 'inherit' });
+      }
+
+      // Check if already running and in rootful mode
+      const isRunning = this.isMachineRunning();
+      const isRootful = this.isRootfulMode();
+      
+      if (isRunning && isRootful) {
+        logger.success('Podman machine already running with rootful mode');
+        return true;
+      }
+
+      // Stop machine if needed for configuration
+      if (isRunning) {
+        logger.info('Stopping Podman machine to configure...');
+        execSync('podman machine stop', { stdio: 'inherit' });
+      }
+      
+      // Enable rootful to allow binding to port 80/443
+      if (!isRootful) {
+        logger.info('Ensuring rootful mode for privileged ports...');
+        try {
+          execSync('podman machine set podman-machine-default --rootful', { stdio: 'inherit' });
+          logger.success('Rootful mode enabled');
+        } catch {
+          logger.warn('Could not enable rootful, will try anyway');
+        }
+      }
+
+      // Start machine
+      logger.info('Starting Podman machine...');
+      execSync('podman machine start', { stdio: 'inherit' });
+      
+      logger.success('Podman machine started');
+      
+      return true;
+    } catch (error) {
+      logger.error(`Failed to start Podman machine: ${error}`);
+      return false;
+    }
+  }
+
+  /**
+   * Check if Podman is in rootful mode
+   */
+  private isRootfulMode(): boolean {
+    try {
+      const output = execSync('podman machine list --format "{{.Rootful}}"', { encoding: 'utf-8', stdio: 'pipe' });
+      return output.trim().toLowerCase() === 'true';
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * Get Podman version
    */
   getVersion(): string {
@@ -139,9 +220,12 @@ export class PodmanManager {
   async buildImage(
     artifact: ArtifactConfig, 
     sourceDir: string, 
-    deploymentId: string
+    _deploymentId: string
   ): Promise<string> {
-    const imageName = `uactions/${deploymentId}:latest`;
+    // Simple image name: artifact-name-timestamp
+    const safeName = artifact.name.toLowerCase().replace(/[^a-z0-9]/g, '-');
+    const timestamp = Date.now().toString(36);
+    const imageName = `uactions/${safeName}-${timestamp}:latest`;
     const dockerfilePath = artifact.container.dockerfile || './Dockerfile';
     const fullDockerfilePath = join(sourceDir, dockerfilePath);
 
